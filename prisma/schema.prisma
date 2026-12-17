@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+enum NoteStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String            @id @default(cuid())
+  fullName     String
+  email        String            @unique
+  passwordHash String
+  collegeName  String
+  department   String
+  yearOfStudy  String
+  role         UserRole          @default(STUDENT)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  notes        Note[]
+  savedNotes   SavedNote[]
+  downloads    DownloadHistory[]
+  reviews      NoteReview[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model Note {
+  id              String            @id @default(cuid())
+  title           String
+  subject         String
+  department      String
+  semester        String
+  academicYear    String
+  collegeName     String
+  description     String
+  tags            String[]
+  fileName        String
+  mimeType        String            @default("application/pdf")
+  fileSize        Int
+  pdfData         Bytes
+  status          NoteStatus        @default(PENDING)
+  rejectionReason String?
+  downloadCount   Int               @default(0)
+  authorId        String
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  author          User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  savedBy         SavedNote[]
+  downloads       DownloadHistory[]
+  reviews         NoteReview[]
+
+  @@index([status, createdAt])
+  @@index([status, downloadCount])
+  @@index([department])
+  @@index([semester])
+  @@index([subject])
+  @@index([authorId])
+}
+
+model SavedNote {
+  id        String   @id @default(cuid())
+  userId    String
+  noteId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([userId, createdAt])
+}
+
+model DownloadHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  noteId       String
+  downloadedAt DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note         Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([userId, downloadedAt])
+  @@index([noteId])
+}
+
+model NoteReview {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String
+  userId    String
+  noteId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId, createdAt])
+}
+
+model ContactMessage {
+  id         String   @id @default(cuid())
+  name       String
+  email      String
+  subject    String
+  message    String
+  isResolved Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
